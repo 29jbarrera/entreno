@@ -114,9 +114,9 @@ const TIPOS=['Push','Cardio + Abs','Legs','Descanso','Pull','Descanso','Descanso
 const SEC=[['cal','🔥 Calentamiento'],['fue','💪 Fuerza'],['cal2','🧘 Vuelta a la calma']];
 const SEC2=[['car','🏃 Rutinas Cardio'],['abs','🔥 Rutinas Abs']];
 const secs=d=>d==1?SEC2:SEC;
-const LM=s=>s.split(';').map(x=>{const[n,m]=x.split('|');return{id:'e'+Math.random().toString(36).slice(2,9),n,s:1,r:m+' min',min:+m,t:m*60}});
-const martes=()=>({car:LM('Trote suave o marcha rápida|15;Comba o saltos|10;Intervalos HIIT sin material|10'),abs:LM('Plancha y variantes|5;Crunch y elevación de piernas|8;Russian twist y bicicleta|7')});
-function migrar(x){if(x&&x.rutina&&x.rutina[1]&&!x.rutina[1].car)x.rutina[1]=martes();return x}
+const LM=s=>s.split(';').map(x=>{const[n,m]=x.split('|');return{id:'e'+Math.random().toString(36).slice(2,9),n,s:1,r:m+' min',min:+m,t:0}});
+const martes=()=>({car:LM('Cardio 1|15;Cardio 2|15;Cardio 3|15'),abs:LM('Abs 1|10;Abs 2|10;Abs 3|10')});
+function migrar(x){if(x&&x.rutina&&x.rutina[1]&&!x.rutina[1].car)x.rutina[1]=martes();else if(x&&x.rutina&&x.rutina[1])['car','abs'].forEach(k=>(x.rutina[1][k]||[]).forEach(e=>{e.t=0}));return x}
 const L=s=>s.split(';').map(x=>{const[n,se,r]=x.split('|');return{id:'e'+Math.random().toString(36).slice(2,9),n,s:+se,r}});
 function rutina(){return{
 0:{cal:L('Círculos de hombros|1|15 por lado;Jumping jacks|1|40 s;Flexiones inclinadas en banco|1|10;Aperturas sin peso|1|15'),
@@ -144,7 +144,8 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const clave=n=>n.trim().toLowerCase();
 const lista=d=>D.rutina[d]?secs(d).flatMap(([k])=>D.rutina[d][k]):[];
 const mk=(w,d,id)=>w+'-'+d+'-'+id;
-function progreso(w,d){let h=0,t=0;lista(d).forEach(e=>{t+=e.s;h+=Math.min(D.marcas[mk(w,d,e.id)]||0,e.s)});return[h,t]}
+function progreso(w,d){if(d==1&&D.rutina[1]){const f=k=>D.rutina[1][k].some(e=>(D.marcas[mk(w,1,e.id)]||0)>=1)?1:0;return[9*(f('car')+f('abs')),18]}
+let h=0,t=0;lista(d).forEach(e=>{t+=e.s;h+=Math.min(D.marcas[mk(w,d,e.id)]||0,e.s)});return[h,t]}
 const pct=([h,t])=>t?Math.floor(h*100/t):0;
 function suma(ws){let h=0,t=0;ws.forEach(w=>[0,1,2,4].forEach(d=>{const p=progreso(w,d);h+=p[0];t+=p[1]}));return[h,t]}
 
@@ -163,8 +164,8 @@ $('days').innerHTML=DIAS.map((n,i)=>{const p=pct(progreso(w,i));return`<button d
 $('aviso').innerHTML=almacen?'':'<div class="alert">⚠ Este navegador no está guardando datos. Entra en ⚙️ y descarga una copia antes de salir.</div>';
 let top=`<section class="hero"><div class="row"><div><div class="mut">Semana ${w} · ${NOMBRES[d]}</div><h1>${TIPOS[d]}</h1></div>`,h='';
 if(D.rutina[d]){const p=progreso(w,d),r=D.rutina[d];
-top+=`<span class="pct">${pct(p)}%</span></div><div class="bar"><i style="width:${pct(p)}%"></i></div><div class="mut">${d==1?`${p[0]} de ${p[1]} rutinas completadas`:`${p[0]} de ${p[1]} rondas · Fuerza: ${r.fue.reduce((s,e)=>s+e.s,0)} rondas`}</div></section>`;
-secs(d).forEach(([k,t])=>{h+=`<h2>${t} (${r[k].length})</h2>`;
+top+=`<span class="pct">${pct(p)}%</span></div><div class="bar"><i style="width:${pct(p)}%"></i></div><div class="mut">${d==1?`${p[0]/9} de 2 · 1 cardio + 1 abs`:`${p[0]} de ${p[1]} rondas · Fuerza: ${r.fue.reduce((s,e)=>s+e.s,0)} rondas`}</div></section>`;
+secs(d).forEach(([k,t])=>{h+=`<h2>${t} (${r[k].length})${d==1?' · elige 1':''}</h2>`;
 r[k].forEach(e=>{const m=Math.min(D.marcas[mk(w,d,e.id)]||0,e.s),rc=D.records[clave(e.n)]||{},fue=k=='fue',simple=d==1;
 const cuadros=`<div class="rounds">${Array.from({length:e.s},(_,i)=>`<button data-r="${i+1}" class="${i<m?'on':''}" aria-label="Ronda ${i+1}">${i<m?'✓':i+1}</button>`).join('')}</div>`,corto=!fue&&e.s==1;
 const seg=segundos(e);
@@ -185,7 +186,7 @@ $('fn').value=e?e.n:'';$('fs').value=e?e.s:(k=='fue'?3:1);$('fr').value=e?e.r:''
 const sg=e?segundos(e):0;$('ft').checked=!!sg;$('fseg').value=sg||30;if(simple)$('fsegbox').hidden=true;else $('ft').onchange();
 ['up','down','del'].forEach(i=>$(i).style.display=e?'':'none');$('dlg').showModal()}
 $('form').onsubmit=()=>{const l=D.rutina[ed.d][ed.k],n=$('fn').value.trim();if(!n)return;const simple=ed.k=='car'||ed.k=='abs';let o;
-if(simple){const mi=Math.max(1,Math.min(240,parseInt($('fmin').value)||10));o={n,s:1,r:mi+' min',min:mi,t:mi*60}}
+if(simple){const mi=Math.max(1,Math.min(240,parseInt($('fmin').value)||10));o={n,s:1,r:mi+' min',min:mi,t:0}}
 else o={n,s:Math.max(1,Math.min(12,parseInt($('fs').value)||1)),r:$('fr').value.trim(),t:$('ft').checked?Math.max(5,Math.min(3600,parseInt($('fseg').value)||30)):0};
 const e=l.find(x=>x.id==ed.id);
 if(e){const v=clave(e.n),nv=clave(n);if(v!=nv&&D.records[v]&&!D.records[nv])D.records[nv]={...D.records[v]};Object.assign(e,o)}
