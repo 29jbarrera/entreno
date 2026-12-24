@@ -116,7 +116,10 @@ const SEC2=[['car','🏃 Rutinas Cardio'],['abs','🔥 Rutinas Abs']];
 const secs=d=>d==1?SEC2:SEC;
 const LM=s=>s.split(';').map(x=>{const[n,m]=x.split('|');return{id:'e'+Math.random().toString(36).slice(2,9),n,s:1,r:m+' min',min:+m,t:0}});
 const martes=()=>({car:LM('Cardio 1|15;Cardio 2|15;Cardio 3|15'),abs:LM('Abs 1|10;Abs 2|10;Abs 3|10')});
-function migrar(x){if(x&&x.rutina&&x.rutina[1]&&!x.rutina[1].car)x.rutina[1]=martes();else if(x&&x.rutina&&x.rutina[1])['car','abs'].forEach(k=>(x.rutina[1][k]||[]).forEach(e=>{e.t=0}));return x}
+function migrar(x){if(!x||!x.rutina)return x;
+if(x.rutina[0]){const r=x.rutina;if(!r[1]||!r[1].car)r[1]=martes();else['car','abs'].forEach(k=>(r[1][k]||[]).forEach(e=>{e.t=0}));
+x.rutina={};[1,2,3,4].forEach(w=>{x.rutina[w]=JSON.parse(JSON.stringify(r))})}
+return x}
 const L=s=>s.split(';').map(x=>{const[n,se,r]=x.split('|');return{id:'e'+Math.random().toString(36).slice(2,9),n,s:+se,r}});
 function rutina(){return{
 0:{cal:L('Círculos de hombros|1|15 por lado;Jumping jacks|1|40 s;Flexiones inclinadas en banco|1|10;Aperturas sin peso|1|15'),
@@ -129,7 +132,7 @@ cal2:L('Estiramiento de cuádriceps|1|30 s por lado;Estiramiento de isquios|1|30
 4:{cal:L('Círculos de brazos|1|15 por lado;Rotación torácica|1|10 por lado;Retracciones escapulares|1|15;Remo ligero con mancuernas|1|15'),
 fue:L('Remo a una mano en banco|4|10 por lado;Remo inclinado con mancuernas|3|10;Pullover en banco|3|12;Pájaros (deltoide posterior)|3|12-15;Curl de bíceps alterno|3|10-12;Curl martillo|2|12'),
 cal2:L('Estiramiento de dorsal|1|30 s por lado;Estiramiento de bíceps en pared|1|30 s por lado;Estiramiento de cuello|1|20 s por lado')}}}
-const nuevo=()=>({updated:0,semana:1,dia:(new Date().getDay()+6)%7,rutina:rutina(),marcas:{},records:{}});
+const nuevo=()=>({updated:0,semana:1,dia:(new Date().getDay()+6)%7,rutina:{1:rutina(),2:rutina(),3:rutina(),4:rutina()},marcas:{},records:{}});
 
 let almacen=true,sinGuardar=false;
 function leerLocal(){try{localStorage.setItem(KEY+'_t','1');localStorage.removeItem(KEY+'_t');return JSON.parse(localStorage.getItem(KEY))}catch(e){almacen=false;return null}}
@@ -142,10 +145,10 @@ function guardar(){D.updated=Date.now();sinGuardar=true;try{localStorage.setItem
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clave=n=>n.trim().toLowerCase();
-const lista=d=>D.rutina[d]?secs(d).flatMap(([k])=>D.rutina[d][k]):[];
+const lista=(w,d)=>D.rutina[w][d]?secs(d).flatMap(([k])=>D.rutina[w][d][k]):[];
 const mk=(w,d,id)=>w+'-'+d+'-'+id;
-function progreso(w,d){if(d==1&&D.rutina[1]){const f=k=>D.rutina[1][k].some(e=>(D.marcas[mk(w,1,e.id)]||0)>=1)?1:0;return[9*(f('car')+f('abs')),18]}
-let h=0,t=0;lista(d).forEach(e=>{t+=e.s;h+=Math.min(D.marcas[mk(w,d,e.id)]||0,e.s)});return[h,t]}
+function progreso(w,d){if(d==1&&D.rutina[w][1]){const f=k=>D.rutina[w][1][k].some(e=>(D.marcas[mk(w,1,e.id)]||0)>=1)?1:0;return[9*(f('car')+f('abs')),18]}
+let h=0,t=0;lista(w,d).forEach(e=>{t+=e.s;h+=Math.min(D.marcas[mk(w,d,e.id)]||0,e.s)});return[h,t]}
 const pct=([h,t])=>t?Math.floor(h*100/t):0;
 function suma(ws){let h=0,t=0;ws.forEach(w=>[0,1,2,4].forEach(d=>{const p=progreso(w,d);h+=p[0];t+=p[1]}));return[h,t]}
 
@@ -160,10 +163,10 @@ $('nav').hidden=vista=='aj';
 if(vista=='aj'){$('hero').innerHTML='';$('aviso').innerHTML=almacen?'':'<div class="alert">⚠ Este navegador no está guardando datos. Descarga una copia antes de salir.</div>';$('app').innerHTML=ajustes();return}
 
 $('weeks').innerHTML=[1,2,3,4].map(i=>`<button data-w="${i}" class="${i==w?'on':''}">Sem ${i}${pct(suma([i]))==100?' ✓':''}</button>`).join('');
-$('days').innerHTML=DIAS.map((n,i)=>{const p=pct(progreso(w,i));return`<button data-d="${i}" class="${i==d?'on':''} ${p==100?'full':''}">${n}<small>${D.rutina[i]?p+'%':'💤'}</small></button>`}).join('');
+$('days').innerHTML=DIAS.map((n,i)=>{const p=pct(progreso(w,i));return`<button data-d="${i}" class="${i==d?'on':''} ${p==100?'full':''}">${n}<small>${D.rutina[w][i]?p+'%':'💤'}</small></button>`}).join('');
 $('aviso').innerHTML=almacen?'':'<div class="alert">⚠ Este navegador no está guardando datos. Entra en ⚙️ y descarga una copia antes de salir.</div>';
 let top=`<section class="hero"><div class="row"><div><div class="mut">Semana ${w} · ${NOMBRES[d]}</div><h1>${TIPOS[d]}</h1></div>`,h='';
-if(D.rutina[d]){const p=progreso(w,d),r=D.rutina[d];
+if(D.rutina[w][d]){const p=progreso(w,d),r=D.rutina[w][d];
 top+=`<span class="pct">${pct(p)}%</span></div><div class="bar"><i style="width:${pct(p)}%"></i></div><div class="mut">${d==1?`${p[0]/9} de 2 · 1 cardio + 1 abs`:`${p[0]} de ${p[1]} rondas · Fuerza: ${r.fue.reduce((s,e)=>s+e.s,0)} rondas`}</div></section>`;
 secs(d).forEach(([k,t])=>{h+=`<h2>${t} (${r[k].length})${d==1?' · elige 1':''}</h2>`;
 r[k].forEach(e=>{const m=Math.min(D.marcas[mk(w,d,e.id)]||0,e.s),rc=D.records[clave(e.n)]||{},fue=k=='fue',simple=d==1;
@@ -178,14 +181,14 @@ h+=`<h2>Tu avance</h2><div class="ex"><div class="row"><span>Semana ${w}</span><
 $('app').innerHTML=h}
 
 let ed=null;
-function abrir(k,id){const l=D.rutina[D.dia][k],e=l.find(x=>x.id==id);ed={d:D.dia,k,id};
+function abrir(k,id){const l=D.rutina[D.semana][D.dia][k],e=l.find(x=>x.id==id);ed={w:D.semana,d:D.dia,k,id};
 const simple=k=='car'||k=='abs';
 $('dtit').textContent=(e?'Editar ':'Nueva ')+(simple?'rutina':'ejercicio');if(!e&&!simple)$('dtit').textContent='Nuevo ejercicio';
 $('lbln').textContent=simple?'Nombre de la rutina':'Nombre del ejercicio';$('rowsr').hidden=simple;$('lblft').hidden=simple;$('minbox').hidden=!simple;$('fmin').value=e&&e.min?e.min:10;
 $('fn').value=e?e.n:'';$('fs').value=e?e.s:(k=='fue'?3:1);$('fr').value=e?e.r:'';
 const sg=e?segundos(e):0;$('ft').checked=!!sg;$('fseg').value=sg||30;if(simple)$('fsegbox').hidden=true;else $('ft').onchange();
 ['up','down','del'].forEach(i=>$(i).style.display=e?'':'none');$('dlg').showModal()}
-$('form').onsubmit=()=>{const l=D.rutina[ed.d][ed.k],n=$('fn').value.trim();if(!n)return;const simple=ed.k=='car'||ed.k=='abs';let o;
+$('form').onsubmit=()=>{const l=D.rutina[ed.w][ed.d][ed.k],n=$('fn').value.trim();if(!n)return;const simple=ed.k=='car'||ed.k=='abs';let o;
 if(simple){const mi=Math.max(1,Math.min(240,parseInt($('fmin').value)||10));o={n,s:1,r:mi+' min',min:mi,t:0}}
 else o={n,s:Math.max(1,Math.min(12,parseInt($('fs').value)||1)),r:$('fr').value.trim(),t:$('ft').checked?Math.max(5,Math.min(3600,parseInt($('fseg').value)||30)):0};
 const e=l.find(x=>x.id==ed.id);
@@ -193,9 +196,9 @@ if(e){const v=clave(e.n),nv=clave(n);if(v!=nv&&D.records[v]&&!D.records[nv])D.re
 else l.push({id:'e'+Date.now().toString(36),...o});
 guardar();setTimeout(render)};
 $('cancel').onclick=()=>$('dlg').close();
-function mover(p){const l=D.rutina[ed.d][ed.k],i=l.findIndex(x=>x.id==ed.id),j=i+p;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];guardar();render()}
+function mover(p){const l=D.rutina[ed.w][ed.d][ed.k],i=l.findIndex(x=>x.id==ed.id),j=i+p;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];guardar();render()}
 $('up').onclick=()=>mover(-1);$('down').onclick=()=>mover(1);
-$('del').onclick=()=>{if(!confirm('¿Eliminar este ejercicio de las 4 semanas? Tu récord se conserva.'))return;const r=D.rutina[ed.d];r[ed.k]=r[ed.k].filter(x=>x.id!=ed.id);guardar();$('dlg').close();render()};
+$('del').onclick=()=>{if(!confirm('¿Eliminar este ejercicio de esta semana? Tu récord se conserva.'))return;const r=D.rutina[ed.w][ed.d];r[ed.k]=r[ed.k].filter(x=>x.id!=ed.id);guardar();$('dlg').close();render()};
 
 function descargar(){const j=JSON.stringify(D).replace(/</g,'\\u003c');
 const html=PLANTILLA.replace(/(<script type="application\/json" id="datos">)[\s\S]*?(<\/script>)/,(m,x,y)=>x+j+y);
@@ -230,7 +233,7 @@ if(previo){if(q<=3)pitido(660,.15)}else if(q==seg&&!descanso)pitido(1100,.4);
 ultimo=k;$('tc').textContent=(descanso||seg>=60)?Math.floor(q/60)+':'+String(q%60).padStart(2,'0'):q;
 $('tf').textContent=previo?(lado>1?'Cambia de lado…':'Prepárate…'):(lados>1?`¡Vamos! Lado ${lado} de ${lados}`:'¡Vamos!')};
 tic();reloj=setInterval(tic,100)}
-function marcar(w,d,k,id,v){const e=D.rutina[d][k].find(x=>x.id==id);if(!e)return;
+function marcar(w,d,k,id,v){const e=D.rutina[w][d][k].find(x=>x.id==id);if(!e)return;
 const m=mk(w,d,id),antes=Math.min(D.marcas[m]||0,e.s);v=Math.max(0,Math.min(v,e.s));D.marcas[m]=v;guardar();render();
 if(k=='fue'){if(v>antes){const ultima=v==e.s;iniciar(ultima?`Descanso 2 min · ${e.n} completado`:`Descanso 1 min · ${e.n} (${v}/${e.s})`,ultima?120:60,{descanso:true})}else if($('timer').classList.contains('descanso'))parar()}}
 $('tx').onclick=()=>{const f=alCerrar;parar();if(f)f()};
@@ -238,7 +241,7 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t
 if(t.id=='tx')return;
 if(t.id=='gear'){vista='aj';window.scrollTo(0,0);return render()}
 if(t.id=='back'){vista='main';window.scrollTo(0,0);return render()}
-if(t.dataset.play){const c=t.closest('.ex'),w=D.semana,d=D.dia,k=c.dataset.k,id=c.dataset.id,ex=D.rutina[d][k].find(x=>x.id==id);
+if(t.dataset.play){const c=t.closest('.ex'),w=D.semana,d=D.dia,k=c.dataset.k,id=c.dataset.id,ex=D.rutina[w][d][k].find(x=>x.id==id);
 return iniciar(ex.n,+t.dataset.play,{lados:/por (lado|pierna|brazo)/i.test(ex.r)?2:1,fin:()=>marcar(w,d,k,id,(D.marcas[mk(w,d,id)]||0)+1)})}
 if(t.dataset.w){D.semana=+t.dataset.w}else if(t.dataset.d){D.dia=+t.dataset.d}
 else if(t.dataset.r){const e=t.closest('.ex'),v=+t.dataset.r;prepararAudio();return marcar(D.semana,D.dia,e.dataset.k,e.dataset.id,(D.marcas[mk(D.semana,D.dia,e.dataset.id)]||0)==v?v-1:v)}
@@ -251,7 +254,7 @@ else return;
 guardar();render()});
 $('dno').onclick=()=>$('dsave').close();
 $('dsi').onclick=()=>{$('dsave').close();descargar()};
-document.addEventListener('input',ev=>{const i=ev.target;if(!i.dataset.rec)return;const e=i.closest('.ex'),ex=D.rutina[D.dia][e.dataset.k].find(x=>x.id==e.dataset.id),c=clave(ex.n);
+document.addEventListener('input',ev=>{const i=ev.target;if(!i.dataset.rec)return;const e=i.closest('.ex'),ex=D.rutina[D.semana][D.dia][e.dataset.k].find(x=>x.id==e.dataset.id),c=clave(ex.n);
 (D.records[c]=D.records[c]||{})[i.dataset.rec]=i.value;guardar()});
 if(!a||D!==a){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){almacen=false}}
 render();
